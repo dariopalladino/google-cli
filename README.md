@@ -1,9 +1,33 @@
-# google-cli
+<p align="center">
+  <img src="./logo.svg" width="128" height="128" alt="Google CLI Logo"/>
+</p>
 
-A command-line interface to **Gmail**, **Google Calendar** and **Google Drive**
-built for agents. It holds one secret — the JSON content of `token.json` (a
-refresh token) — and transparently exchanges it for a fresh access token every
-time the current one is missing or expired.
+<h3 align="center">A Google CLI built for AI agents</h3>
+
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.10+-blue.svg"/>
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-green.svg"/>
+  <img alt="Services" src="https://img.shields.io/badge/Gmail-•_Calendar-•_Drive-red.svg"/>
+</p>
+
+---
+
+A single binary that gives AI agents (or humans) full access to **Gmail**,
+**Google Calendar**, and **Google Drive** through a predictable, JSON-first CLI.
+
+One secret in. Fresh tokens out. No SDKs, no long-lived service accounts,
+no browser automation at runtime.
+
+## Features
+
+- **Agent-native contract** — JSON on `stdout`, structured errors on `stderr`,
+  deterministic exit codes. Designed to be parsed by LLM tool-calling loops.
+- **Single credential** — one `token.json` (OAuth refresh token) covers all three services.
+- **Transparent auto-refresh** — expired access tokens are silently renewed; the agent never sees a 401.
+- **No long-lived secrets** — uses standard OAuth 2.0 refresh tokens, not service-account keys.
+- **Zero runtime dependencies beyond `google-api-python-client`** — no Playwright, no headless browser.
+
+## How it works
 
 ```
 google-cli oauth login  ──(run once, in a browser)──▶  token.json

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Terminal background -->
+  <rect x="8" y="8" width="112" height="112" rx="20" fill="#1a1a2e"/>
+  
+  <!-- Subtle border glow -->
+  <rect x="8" y="8" width="112" height="112" rx="20" fill="none" stroke="#3a3a5c" stroke-width="2"/>
+  
+  <!-- Terminal prompt > -->
+  <path d="M36 48 L52 64 L36 80" fill="none" stroke="#e94560" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  
+  <!-- Three service dots (Gmail, Calendar, Drive) -->
+  <circle cx="68" cy="52" r="7" fill="#EA4335"/>
+  <circle cx="86" cy="52" r="7" fill="#4285F4"/>
+  <circle cx="104" cy="52" r="7" fill="#FBBC05"/>
+  
+  <!-- Second row of dots (suggesting more services / AI) -->
+  <circle cx="68" cy="72" r="7" fill="#34A853"/>
+  <circle cx="86" cy="72" r="7" fill="#EA4335"/>
+  <circle cx="104" cy="72" r="7" fill="#4285F4"/>
+  
+  <!-- Cursor blink -->
+  <rect x="68" y="90" width="14" height="5" rx="2" fill="#e94560"/>
+</svg>
