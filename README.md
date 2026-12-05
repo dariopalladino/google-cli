@@ -7,7 +7,6 @@
 <p align="center">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10+-blue.svg"/>
   <img alt="License" src="https://img.shields.io/badge/License-MIT-green.svg"/>
-  <img alt="Services" src="https://img.shields.io/badge/Gmail-•_Calendar-•_Drive-red.svg"/>
 </p>
 
 ---
