@@ -1,0 +1,27 @@
+[project]
+name = "google-cli"
+dynamic = ["version"]
+description = "Gmail, Calendar and Drive CLI for agents — auto-refreshes OAuth tokens from a refresh token."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Google Auth", email = "dario.pad@gmail.com" }]
+
+dependencies = [
+    "google-auth-oauthlib",
+    "google-api-python-client",
+    "click>=8.0",
+]
+
+[project.scripts]
+google-cli = "google_cli.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = { attr = "google_cli.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]

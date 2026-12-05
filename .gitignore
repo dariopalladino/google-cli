@@ -1,0 +1,6 @@
+src/g_auth.egg-info
+__pycache__/
+src/google_cli.egg-info
+.venv/
+.claude/
+src/authenticate.py

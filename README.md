@@ -1,0 +1,200 @@
+# google-cli
+
+A command-line interface to **Gmail**, **Google Calendar** and **Google Drive**
+built for agents. It holds one secret — the JSON content of `token.json` (a
+refresh token) — and transparently exchanges it for a fresh access token every
+time the current one is missing or expired.
+
+```
+google-cli oauth login  ──(run once, in a browser)──▶  token.json
+                                                            │
+                              (its content becomes the agent's secret)
+                                                            ▼
+        GOOGLE_TOKENS  ──▶  google-cli <service> <command>   (auto-refreshes)
+```
+
+---
+
+## 1. One-time setup (human, in a browser)
+
+You need an OAuth **client secret** file from the [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+(Desktop app type, `http://localhost` redirect). Then run:
+
+```bash
+uv pip install -e .                       # installs google-cli + deps
+google-cli oauth login path/to/client_secret_XXXX.apps.googleusercontent.com.json
+```
+
+A browser opens; log in and consent. This grants **Gmail + Calendar + Drive**
+in one go (see `SCOPES` in `auth.py`). It writes `token.json` next to the
+client-secret file (or wherever you point it with `--token-out`):
+
+> **Alternative:** the standalone script `src/authenticate.py <client_secret.json>`
+> does the same thing. `google-cli oauth login` is the built-in equivalent.
+
+The resulting file:
+
+```json
+{
+  "token": "...",
+  "refresh_token": "1//0gXyz...",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "client_id": "...",
+  "client_secret": "...",
+  "expiry": "2026-12-01T23:32:00Z"
+}
+```
+
+> The **access token** (`token`) expires in ~1 hour. The **refresh token**
+> does not expire as long as it is used regularly — which google-cli keeps doing.
+
+---
+
+## 2. Giving the secret to an agent
+
+The **content** of `token.json` is the single secret. An agent supplies it one
+of two ways:
+
+| Method | How | Notes |
+|---|---|---|
+| `GOOGLE_TOKENS` (recommended) | env var = the JSON string of `token.json` | Agent owns the value; nothing is written to disk. |
+| `GOOGLE_TOKENS_FILE` | env var = a **path** to a file containing that JSON | google-cli writes the refreshed token back to this path, keeping it current. |
+
+```bash
+# Option A — inline (agent holds the secret)
+export GOOGLE_TOKENS="$(cat token.json)"
+
+# Option B — file (google-cli keeps it fresh on disk)
+export GOOGLE_TOKENS_FILE="$HOME/.secrets/google/token.json"
+
+google-cli gmail list          # works; access token auto-refreshes when expired
+```
+
+---
+
+## 3. Token commands
+
+| Command | What it does |
+|---|---|
+| `google-cli oauth login <client_secret.json>` | One-time browser sign-in → writes `token.json` (the refresh token). Run manually. `--token-out <path>` to choose where it lands; or set `GOOGLE_CLIENT_SECRET` and omit the argument. |
+| `google-cli token status` | Show whether the current access token is valid or expired. **No** refresh, no network. |
+| `google-cli token refresh` | Ensure a valid access token (refreshes from the refresh token if expired) and print the new expiry. |
+
+```bash
+$ google-cli token status
+{ "source": "GOOGLE_TOKENS", "has_refresh_token": true,
+  "expiry": "2026-12-01T23:32:00Z", "expired": false, "valid": true }
+```
+
+---
+
+## 4. Gmail
+
+| Command | Purpose |
+|---|---|
+| `gmail list` | List messages (newest first). `--query`, `--max-results`, `--page-token` |
+| `gmail get <id>` | Message metadata + headers (no body) |
+| `gmail read <id>` | Decoded body text (handles multipart + attachments noted) |
+| `gmail search <query>` | Search by Gmail query; returns id + subject + from |
+| `gmail send` | Send a new email. `--to` (repeatable), `--cc`, `--subject`, `--body` |
+| `gmail reply <id>` | Reply within the same thread. `--body` |
+| `gmail modify <id>` | Add/remove labels (mark read, archive). `--add-labels`, `--remove-labels` |
+| `gmail trash <id>` | Move to Trash (recoverable) |
+| `gmail delete <id>` | Permanently delete |
+| `gmail labels` | List all account labels |
+
+```bash
+google-cli gmail list --query "is:unread" --max-results 5
+google-cli gmail read <MESSAGE_ID>
+google-cli gmail search "from:boss@x.com newer_than:1d"
+google-cli gmail send --to a@b.com --subject "Hi" --body "Hello there"
+google-cli gmail reply <MESSAGE_ID> --body "Thanks, on it."
+# Mark read: remove the UNREAD label. Archive: add ARCHIVE, remove INBOX.
+google-cli gmail modify <MESSAGE_ID> --remove-labels "UNREAD"
+```
+
+Common label IDs: `INBOX`, `SENT`, `DRAFT`, `SPAM`, `TRASH`, `UNREAD`,
+`ARCHIVE`, `IMPORTANT`.
+
+---
+
+## 5. Calendar
+
+| Command | Purpose |
+|---|---|
+| `calendar calendars list` | List calendars on the account |
+| `calendar calendars get <id>` | Calendar metadata |
+| `calendar events list` | List events. `--calendar-id`, `--time-min`, `--time-max`, `--max-results` |
+| `calendar events get <id>` | Full event details |
+| `calendar events create` | Create an event. `--summary`, `--start`, `--end`, `--description`, `--location`, `--attendees` |
+| `calendar events update <id>` | Update fields (only those provided). Same flags as create minus required ones |
+| `calendar events delete <id>` | Delete an event |
+| `calendar freebusy` | Free/busy for a window. `--time-min`, `--time-max`, `--calendar-id` (repeatable) |
+
+Times are **ISO 8601** with a timezone, e.g. `2026-12-01T09:00:00Z`.
+
+```bash
+google-cli calendar events list --time-min 2026-12-01T00:00:00Z --time-max 2026-12-08T00:00:00Z
+google-cli calendar events create --summary "1:1" \
+    --start 2026-12-03T15:00:00Z --end 2026-12-03T15:30:00Z \
+    --attendees "a@b.com"
+google-cli calendar freebusy --time-min 2026-12-03T09:00:00Z --time-max 2026-12-03T17:00:00Z
+```
+
+---
+
+## 6. Drive
+
+| Command | Purpose |
+|---|---|
+| `drive files list` | List files. `--folder-id`, `--query`, `--max-results` |
+| `drive files get <id>` | File metadata |
+| `drive files create` | Create a file. `--name`, `--folder-id`, `--content` (text), `--mimeType` |
+| `drive files update <id>` | Rename and/or move. `--name`, `--folder-id` |
+| `drive files delete <id>` | Permanently delete |
+| `drive folders create` | Create a folder. `--name`, `--parent-id` |
+| `drive folders list` | List folders. `--parent-id` |
+| `drive download <id>` | Download binary content to disk. `--out` (default: file name in cwd) |
+
+```bash
+google-cli drive files list --query "name contains 'report'"
+google-cli drive folders create --name "Q4" 
+google-cli drive files create --name "notes.txt" --content "hello" --folder-id <FOLDER_ID>
+google-cli drive download <FILE_ID> --out ./report.pdf
+```
+
+---
+
+## 7. Output & errors (for agents)
+
+- **Success** → pretty JSON on `stdout`, exit code `0`.
+- **Error** → a single line `error: <message>` on `stderr`, exit code `1`.
+  - Missing credentials → `error: No credentials found. Set GOOGLE_TOKENS ...`
+  - Expired + refresh failed → `error: Failed to refresh access token: <reason>`
+  - API error (e.g. permission) → `error: Gmail API error 403: <reason>`
+
+Parse `stdout` as JSON on success; treat a non-zero exit + the `stderr` line as
+the failure reason.
+
+---
+
+## Development
+
+```bash
+uv pip install -e .            # editable install (adds the `google-cli` command)
+python -m google_cli.cli --help   # run without relying on the installed entry point
+```
+
+Layout:
+
+```
+src/
+  authenticate.py        # standalone one-time browser OAuth → token.json (human-run)
+  google_cli/
+    cli.py               # entry point + `oauth login` / `token` commands
+    auth.py              # credential loading, auto-refresh, and the login flow
+    gmail.py             # Gmail commands
+    calendar.py          # Calendar commands
+    drive.py             # Drive commands
+    output.py            # JSON emit / error helpers
+```
