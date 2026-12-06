@@ -62,6 +62,40 @@ From a checkout, `./scripts/install.sh` accepts the same options. Run
 `google-cli --help` from any directory to verify the installation. Rerun the
 same install command to update.
 
+## Install the agent skill
+
+The portable [Google CLI skill](skills/google-cli/SKILL.md) teaches agents how
+to choose commands, use OAuth credentials, and interpret results. From the
+repository root, install it for your agent.
+
+### Claude Code
+
+```sh
+mkdir -p "$HOME/.claude/skills/google-cli"
+cp skills/google-cli/SKILL.md "$HOME/.claude/skills/google-cli/SKILL.md"
+```
+
+Invoke it with `/google-cli`. To upload it to Claude on the web, run
+`(cd skills && zip ../google-cli-skill.zip google-cli/SKILL.md)` and upload the
+ZIP under **Customize → Skills**. [Claude skills guide](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
+
+### Codex
+
+```sh
+mkdir -p "$HOME/.agents/skills/google-cli"
+cp skills/google-cli/SKILL.md "$HOME/.agents/skills/google-cli/SKILL.md"
+```
+
+Mention `$google-cli` in your prompt or select it from `/skills`.
+[Codex skills guide](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+
+### Other AI agents
+
+Load `skills/google-cli/SKILL.md` as an Agent Skill, or give the file to your
+agent as instructions. To run commands, the agent's environment needs
+`google-cli` on `PATH`, network access to Google, and the credentials described
+below. The skill can also provide commands for you to run locally.
+
 ## 1. One-time setup (human, in a browser)
 
 You need an OAuth **client secret** file from the [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
