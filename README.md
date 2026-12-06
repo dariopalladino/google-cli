@@ -5,13 +5,13 @@
 <h3 align="center">A Google CLI built for AI agents</h3>
 
 <p align="center">
-  <img alt="Python" src="https://img.shields.io/badge/Python-3.10+-blue.svg"/>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.12+-blue.svg"/>
   <img alt="License" src="https://img.shields.io/badge/License-MIT-green.svg"/>
 </p>
 
 ---
 
-A single binary that gives AI agents (or humans) full access to **Gmail**,
+A single command that gives AI agents (or humans) full access to **Gmail**,
 **Google Calendar**, and **Google Drive** through a predictable, JSON-first CLI.
 
 One secret in. Fresh tokens out. No SDKs, no long-lived service accounts,
@@ -38,13 +38,36 @@ google-cli oauth login  ──(run once, in a browser)──▶  token.json
 
 ---
 
+## Install
+
+On macOS or Linux, install `google-cli` from the `main` branch without cloning
+the repository.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dariopalladino/google-cli/main/scripts/install.sh | sh
+```
+
+The installer uses `uv` to manage an isolated Python environment and downloads
+`uv` temporarily if needed. The command is installed in `~/.local/bin` by
+default. If that directory is missing from your `PATH`, add
+`export PATH="$HOME/.local/bin:$PATH"` to your shell profile.
+
+Use `--install-dir` to put the command in a different writable directory on your `PATH`.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dariopalladino/google-cli/main/scripts/install.sh | sh -s -- --install-dir /usr/local/bin
+```
+
+From a checkout, `./scripts/install.sh` accepts the same options. Run
+`google-cli --help` from any directory to verify the installation. Rerun the
+same install command to update.
+
 ## 1. One-time setup (human, in a browser)
 
 You need an OAuth **client secret** file from the [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
 (Desktop app type, `http://localhost` redirect). Then run:
 
 ```bash
-uv pip install -e .                       # installs google-cli + deps
 google-cli oauth login path/to/client_secret_XXXX.apps.googleusercontent.com.json
 ```
 
