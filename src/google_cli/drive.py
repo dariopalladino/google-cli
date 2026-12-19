@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-import io
+import os
+from contextlib import ExitStack
+from pathlib import Path
 from typing import Optional
 
 import click
@@ -87,7 +89,6 @@ def create_file(name: str, folder_id: Optional[str], content: Optional[str],
 
     if content is not None:
         from googleapiclient.http import MediaFileUpload
-        import os
         import tempfile
 
         fd, tmp = tempfile.mkstemp(suffix=".tmp")
@@ -164,27 +165,81 @@ def list_folders(parent_id: Optional[str]):
           "nextPageToken": res.get("nextPageToken")})
 
 
+def _download_path(name: Optional[str], file_id: str, out: Optional[str]) -> Path:
+    """Validate the destination and return a path relative to the cwd."""
+    if out is None:
+        name = name or file_id
+        if (not isinstance(name, str) or name in ("", ".", "..")
+                or "/" in name or "\\" in name):
+            emit_error("Unsafe Drive filename; provide a safe filename with --out.")
+        out = name
+
+    if not out or "\x00" in out or os.path.basename(out) in ("", ".", ".."):
+        emit_error("Invalid download filename.")
+
+    dest = Path(out)
+    if dest.is_absolute():
+        try:
+            dest = dest.relative_to(Path.cwd())
+        except ValueError:
+            emit_error("Download destination must be inside the working directory.")
+    if not dest.parts:
+        emit_error("Invalid download filename.")
+    if ".." in dest.parts:
+        emit_error("Download destination must not contain '..' path components.")
+    return dest
+
+
+def _write_download(request, dest: Path):
+    """Create a new file within cwd without following symlinks."""
+    # Open each parent relative to its already-open directory, so a symlink
+    # substituted between path validation and file creation cannot redirect us.
+    with ExitStack() as stack:
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        directory_fd = os.open(".", flags)
+        stack.callback(os.close, directory_fd)
+        for parent in dest.parts[:-1]:
+            directory_fd = os.open(parent, flags, dir_fd=directory_fd)
+            stack.callback(os.close, directory_fd)
+
+        # O_EXCL atomically refuses existing files, including symlinks and hard links.
+        fd = os.open(dest.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                     mode=0o600, dir_fd=directory_fd)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                _call_dl(request, fh)
+        except BaseException:
+            # Failed downloads must not leave a partial file blocking retries.
+            os.unlink(dest.name, dir_fd=directory_fd)
+            raise
+
+
 @drive.command("download")
 @click.argument("file_id")
-@click.option("--out", default=None, help="Output file path (default: <name> in cwd).")
+@click.option("--out", default=None, help="New file path inside cwd (default: Drive filename).")
 def download(file_id: str, out: Optional[str]):
-    """Download a file's binary content to disk."""
+    """Download to a new file inside the working directory (no symlinks or overwrites)."""
     svc = _service()
     meta = _call(svc.files().get(fileId=file_id, fields="name,mimeType"))
-    dest = out or meta.get("name", file_id)
+    dest = _download_path(meta.get("name"), file_id, out)
 
     request = svc.files().get_media(fileId=file_id)
-    fh = io.FileIO(dest, "wb")
     try:
-        _call_dl(request, fh)
-    finally:
-        fh.close()
-    emit({"fileId": file_id, "name": meta.get("name"), "savedTo": dest})
+        _write_download(request, dest)
+    except FileExistsError:
+        emit_error(f"Download destination already exists: {str(dest)!r}")
+    except OSError as e:
+        emit_error(f"Could not write download to {str(dest)!r}: {e}")
+    emit({"fileId": file_id, "name": meta.get("name"),
+          "savedTo": out if out is not None else str(dest)})
 
 
 def _call_dl(request, fh):
     try:
-        return MediaIoBaseDownload(fh, request).next_chunk()[0] is None
+        downloader = MediaIoBaseDownload(fh, request)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
     except HttpError as e:
         emit_error(f"Drive download error {e.resp.status}: "
                    f"{e.content.decode('utf-8', 'replace')}")

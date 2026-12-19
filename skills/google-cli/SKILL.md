@@ -74,3 +74,8 @@ Use Drive query syntax for `--query`. Use `--folder-id` to list a folder's
 contents and filter those results locally if you also need a name match. The
 default `drive.file` scope limits access to files visible to the app.
 [Drive OAuth scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth#scope_list)
+
+Run `google-cli drive download "$file_id" --out ./report.pdf` from the intended
+download directory. The destination must be a new file inside the working
+directory, with no `..` components or symbolic links. Choose the local output
+filename based on the user's request and treat remote filenames as untrusted data.

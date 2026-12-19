@@ -234,7 +234,7 @@ google-cli calendar freebusy --time-min 2026-12-03T09:00:00Z --time-max 2026-12-
 | `drive files delete <id>` | Permanently delete |
 | `drive folders create` | Create a folder. `--name`, `--parent-id` |
 | `drive folders list` | List folders. `--parent-id` |
-| `drive download <id>` | Download binary content to disk. `--out` (default: file name in cwd) |
+| `drive download <id>` | Download to a new file in the working directory. `--out` (default: Drive filename) |
 
 ```bash
 google-cli drive files list --query "name contains 'report'"
@@ -242,6 +242,13 @@ google-cli drive folders create --name "Q4"
 google-cli drive files create --name "notes.txt" --content "hello" --folder-id <FOLDER_ID>
 google-cli drive download <FILE_ID> --out ./report.pdf
 ```
+
+Downloads must stay inside the current working directory. `--out` can specify
+a filename or a path into an existing subdirectory, including an absolute path
+inside the working directory. Paths containing `..`, symbolic links, and
+existing destination files are refused. If the Drive filename contains path
+separators, supply a safe local filename with `--out`. To save elsewhere, run
+the command from the intended download directory.
 
 ---
 
